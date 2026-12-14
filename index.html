@@ -292,7 +292,7 @@ pre.sql{background:#0f2b1a;color:#d8f5e0;border-radius:12px;padding:14px;font-si
       <div class="setform">
         <label class="f">Supabase URL<input id="setUrl" placeholder="https://xxxx.supabase.co" autocomplete="off" inputmode="url"></label>
         <label class="f">anon key（公開キー）<input id="setKey" placeholder="eyJhbGciOi…" autocomplete="off"></label>
-        <label class="f">家族コード（家族全員で同じものを入力）<input id="setCode" placeholder="例：sakai-family-2026-ひみつ" autocomplete="off"></label>
+        <label class="f">家族コード（家族全員で同じものを入力）<input id="setCode" placeholder="家族で決めたコード（8文字以上）" autocomplete="off"></label>
         <div class="row">
           <button class="btn" id="saveSettings">保存して接続</button>
           <button class="btn plain" id="disconnect">接続を解除（端末内保存に戻す）</button>
@@ -302,47 +302,6 @@ pre.sql{background:#0f2b1a;color:#d8f5e0;border-radius:12px;padding:14px;font-si
       </div>
     </div>
 
-    <div class="card">
-      <h3>はじめての準備（代表者1人だけ・5分ほど）</h3>
-      <ol class="steps">
-        <li><a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> で無料アカウントを作り、新しいプロジェクトを作成します。</li>
-        <li>左メニューの「SQL Editor」を開き、下のSQLを貼って「Run」を押します（データ置き場のテーブルができます）。</li>
-        <li>「Project Settings → API」で <b>Project URL</b> と <b>anon public</b> キーをコピーし、上の欄に貼ります。</li>
-        <li>家族コードを決めて入力し、「保存して接続」を押せば完了です。</li>
-      </ol>
-      <pre class="sql" id="sqlText">create table if not exists family_data (
-  family_code text primary key,
-  data jsonb not null,
-  updated_at timestamptz not null default now()
-);
--- テーブルへの直接アクセスは全面禁止（RLS有効・ポリシーなし）。
--- 家族コードを正確に知っている場合だけ、下の関数経由で
--- その1件だけを読み書きできる（一覧取得はできない）。
-alter table family_data enable row level security;
-revoke all on table family_data from anon, authenticated;
-
-create or replace function get_family_data(p_code text)
-returns table (data jsonb, updated_at timestamptz)
-language sql security definer set search_path = public
-as $$ select data, updated_at from family_data
-      where family_code = p_code $$;
-
-create or replace function upsert_family_data(
-  p_code text, p_data jsonb, p_updated_at timestamptz)
-returns void
-language sql security definer set search_path = public
-as $$ insert into family_data (family_code, data, updated_at)
-      values (p_code, p_data, p_updated_at)
-      on conflict (family_code) do update
-        set data = excluded.data, updated_at = excluded.updated_at
-        where family_data.updated_at &lt; excluded.updated_at $$;
-
-revoke all on function get_family_data(text) from public;
-revoke all on function upsert_family_data(text, jsonb, timestamptz) from public;
-grant execute on function get_family_data(text) to anon;
-grant execute on function upsert_family_data(text, jsonb, timestamptz) to anon;</pre>
-      <div class="row"><button class="btn ghost small" id="copySql">SQLをコピー</button></div>
-    </div>
 
     <div class="card">
       <h3>ホーム画面に追加（アプリみたいに使う）</h3>
